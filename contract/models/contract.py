@@ -584,11 +584,10 @@ class ContractContract(models.Model):
 
         lines2invoice = previous = self.env["contract.line"]
         # Display lines held back until an invoiceable line shows up below them:
-        # the section header, and the notes that have no invoiced line above
-        # them to be invoiced with.
+        # section headers and notes with nothing above
         pending = self.env["contract.line"]
-        # Whether the line above is one of those held back lines. Starts true
-        # because the first line of the contract has nothing above it either.
+        # Whether the line above is one of those held back lines:
+        # first line of the contract has nothing above.
         previous_is_pending = True
         for line in self.contract_line_ids:
             if line.display_type == "line_section":
@@ -599,8 +598,7 @@ class ContractContract(models.Model):
             elif line.display_type == "line_note" and not line.is_recurring_note:
                 if line.note_invoicing_mode == "with_next_line" or previous_is_pending:
                     # Either the note documents the line below it, or it sits
-                    # at the top of the contract or right under a section
-                    # header and so has no line above to be invoiced with.
+                    # at the top of the contract or right under a section header
                     pending |= line
                     previous_is_pending = True
                 elif previous in lines2invoice:
