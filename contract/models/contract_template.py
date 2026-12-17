@@ -147,3 +147,9 @@ class ContractTemplate(models.Model):
                 else:
                     rec.next_period_date_start = False
         return res
+
+    def _get_fields_contract_update(self):
+        fields = self._fields
+        fields.pop("date_start", None)
+        fields.pop("date_end", None)
+        return fields
