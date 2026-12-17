@@ -17,8 +17,9 @@ class ContractLine(models.Model):
                 or rec.last_date_invoiced <= date_end
             ):
                 continue
-            rec._create_refund_on_stop(
-                to_refund_start_date=date_end,
+            rec.with_context(refund_on_stop=True)._create_refund_on_stop(
+            # date_end is the last day still due, the refund starts the day after
+                to_refund_start_date=date_end + relativedelta(days=1),
                 to_refund_end_date=rec.last_date_invoiced,
             )
         return super().stop(
@@ -30,11 +31,15 @@ class ContractLine(models.Model):
         self.env["account.move"].create(
             self._prepare_refund_on_stop_vals(to_refund_start_date, to_refund_end_date)
         )
-        self.last_date_invoiced = to_refund_start_date
+        # the day before the first refunded day is the last one still invoiced
+        self.last_date_invoiced = to_refund_start_date - relativedelta(days=1)
 
     def _prepare_refund_on_stop_vals(self, to_refund_start_date, to_refund_end_date):
         self.ensure_one()
-        refund_vals = self.contract_id._prepare_invoice(to_refund_start_date)
+        # the refund keeps the date of the last day that stays invoiced (date_end)
+        refund_vals = self.contract_id._prepare_invoice(
+            to_refund_start_date - relativedelta(days=1)
+        )
         move_type = (
             "in_refund" if refund_vals["move_type"] == "in_invoice" else "out_refund"
         )
@@ -121,3 +126,9 @@ class ContractLine(models.Model):
             quantity += quantity_field.convert_to_cache(qty, AccountMoveLine)
             to_refund_start_date = next_period_date_end + relativedelta(days=1)
         return quantity
+
+    def _insert_markers(self, first_date_invoiced, last_date_invoiced):
+        self.ensure_one()
+        if self.env.context.get("refund_on_stop"):
+            return _("Refund of %s", self.name)
+        return super()._insert_markers(first_date_invoiced, last_date_invoiced)
